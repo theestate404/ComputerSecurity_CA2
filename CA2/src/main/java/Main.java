@@ -1,6 +1,4 @@
-import javax.crypto.Cipher;
-import javax.crypto.KeyGenerator;
-import javax.crypto.SecretKey;
+import javax.crypto.*;
 import javax.crypto.spec.SecretKeySpec;
 import java.io.BufferedReader;
 import java.io.FileReader;
@@ -9,19 +7,22 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.Scanner;
 
 public class Main
 {
-    public static void main(String[] args)
+    public static void main(String[] args) throws NoSuchPaddingException, IllegalBlockSizeException, NoSuchAlgorithmException, BadPaddingException, IOException, InvalidKeyException
     {
         Scanner input = new Scanner(System.in);
 
         input.nextLine();
 
         encryptFile(input);
+
+        decryptFile(input);
     }
     static void printMenu()
     {
@@ -64,12 +65,41 @@ public class Main
             System.out.println("Error encryption file: " + e.getMessage());
         }
     }
+    static void decryptFile(Scanner input) throws NoSuchPaddingException, NoSuchAlgorithmException, InvalidKeyException, IllegalBlockSizeException, BadPaddingException, IOException
+    {
+        System.out.println("Please enter file name to decrypt");
+        String fileName = input.nextLine();
+        // getting all bytes from the file
+        // https://stackoverflow.com/questions/858980/file-to-byte-in-java
+        byte[] encryptedBytes = Files.readAllBytes(Paths.get(fileName));
+
+        System.out.println("Please enter key");
+        String keyString = input.nextLine();
+        SecretKey key = convertToSecretKey(keyString);
+
+        Cipher cipher = Cipher.getInstance("AES");
+        cipher.init(Cipher.DECRYPT_MODE, key);
+        byte[] decryptedBytes = cipher.doFinal(encryptedBytes);
+        // converting bytes to string
+        String plainText = new String(decryptedBytes, StandardCharsets.UTF_8);
+
+        String decryptedFileName = fileName + ".decrypted";
+        Files.writeString(Paths.get(decryptedFileName), plainText, StandardCharsets.UTF_8);
+
+    }
     static public SecretKey generateKey() throws NoSuchAlgorithmException
     {
         KeyGenerator keyGen = KeyGenerator.getInstance("AES");
         keyGen.init(128);
         SecretKey key = keyGen.generateKey();
         return key;
+    }
+    static public SecretKey convertToSecretKey(String encodedKey)
+    {
+        //https://www.baeldung.com/java-secret-key-to-string
+        byte[] decodedKey = Base64.getDecoder().decode(encodedKey);
+        SecretKey originalKey = new SecretKeySpec(decodedKey, 0, decodedKey.length, "AES");
+        return originalKey;
     }
     static public String readFile(String fileName)
     {
