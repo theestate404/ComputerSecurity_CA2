@@ -69,6 +69,10 @@ public class Main
             SecretKey key = generateKey();
 
             String fileContents = readFile(fileName);
+            if(fileContents.equals(""))
+            {
+                return;
+            }
             byte[] fileData = fileContents.getBytes(StandardCharsets.UTF_8);
 
             // Where i found how to encrypt. Slightly more complicated with the iv but i done it without it
@@ -78,6 +82,7 @@ public class Main
             byte[] encryptedData = cipher.doFinal(fileData);
 
             String encryptedFileName = fileName + ".encrypted";
+
             Files.write(Paths.get(encryptedFileName), encryptedData);
 
             // Where i found how to convert the AES key into something that the end user can read. Section 3
@@ -146,6 +151,7 @@ public class Main
         catch (IOException e)
         {
             System.out.println("Could not open file");
+            return "";
         }
         return fileContents;
     }
