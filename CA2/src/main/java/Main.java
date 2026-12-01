@@ -1,6 +1,8 @@
 import javax.crypto.*;
 import javax.crypto.spec.SecretKeySpec;
+import javax.swing.*;
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -63,8 +65,7 @@ public class Main
     static void encryptFile(Scanner input)
     {
         try {
-            System.out.println("Enter file name");
-            String fileName = input.nextLine();
+            String fileName = getFileName();
 
             SecretKey key = generateKey();
 
@@ -135,6 +136,39 @@ public class Main
         byte[] decodedKey = Base64.getDecoder().decode(encodedKey);
         SecretKey originalKey = new SecretKeySpec(decodedKey, 0, decodedKey.length, "AES");
         return originalKey;
+    }
+    // Where i found how to select a file via a popup
+    //https://www.youtube.com/watch?v=gMVkp8108f0
+    public static String getFileName()
+    {
+        String filePath = ""; //default file name
+        JFileChooser chooser = new JFileChooser();
+        chooser.setCurrentDirectory(new File("Documents"));
+        //Had an issue where the popup would be behind the IDE and here is the fix
+        // Where i found out about JFrame
+        // https://www.geeksforgeeks.org/java/java-swing-jfilechooser/
+
+        JFrame frame = new JFrame();
+
+        //How i found out how to center the frame because it was always on the top left
+        // https://stackoverflow.com/questions/65552872/how-do-i-center-a-jframe
+        frame.pack();
+        frame.setLocationRelativeTo(null);
+        frame.setVisible(true);
+        // Checked the docs for JFrame to find how to set the pop up on top
+        // https://docs.oracle.com/javase/8/docs/api/java/awt/Window.html#setAlwaysOnTop-boolean-
+        frame.setAlwaysOnTop(true);
+
+        int result = chooser.showOpenDialog(frame);
+
+        frame.dispose();
+
+        if(result == JFileChooser.APPROVE_OPTION)
+        {
+            File selectedFile = chooser.getSelectedFile();
+            filePath = selectedFile.getAbsolutePath();
+        }
+        return filePath;
     }
     static public String readFile(String fileName)
     {
