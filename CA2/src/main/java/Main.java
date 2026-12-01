@@ -17,18 +17,48 @@ public class Main
     public static void main(String[] args) throws NoSuchPaddingException, IllegalBlockSizeException, NoSuchAlgorithmException, BadPaddingException, IOException, InvalidKeyException
     {
         Scanner input = new Scanner(System.in);
-
-        input.nextLine();
-
-        encryptFile(input);
-
-        decryptFile(input);
+        boolean menuRunning = true;
+        while(menuRunning)
+        {
+            menuRunning = printMenu(input);
+        }
     }
-    static void printMenu()
+    static boolean printMenu(Scanner input) throws NoSuchPaddingException, IllegalBlockSizeException, NoSuchAlgorithmException, BadPaddingException, IOException, InvalidKeyException
     {
         System.out.println("1. Encrypt File");
         System.out.println("2. Decrypt File");
         System.out.println("3. Quit Application");
+
+        //https://stackoverflow.com/questions/5585779/how-do-i-convert-a-string-to-an-int-in-java
+        String textChoice = input.nextLine().trim();
+        int choice;
+        try
+        {
+            choice = Integer.parseInt(textChoice);
+        }
+        catch (NumberFormatException e)
+        {
+            System.out.println("Please input a number");
+            return true;
+        }
+        if(choice == 1)
+        {
+            encryptFile(input);
+        }
+        else if(choice == 2)
+        {
+            decryptFile(input);
+        }
+        else if(choice == 3)
+        {
+            return false;
+        }
+        else
+        {
+            System.out.println("Please input a number");
+        }
+
+        return true;
     }
     static void encryptFile(Scanner input)
     {
