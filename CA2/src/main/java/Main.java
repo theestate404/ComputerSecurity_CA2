@@ -1,12 +1,14 @@
 import javax.crypto.*;
 import javax.crypto.spec.SecretKeySpec;
 import javax.swing.*;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.InvalidKeyException;
@@ -16,7 +18,7 @@ import java.util.Scanner;
 
 public class Main
 {
-    public static void main(String[] args) throws NoSuchPaddingException, IllegalBlockSizeException, NoSuchAlgorithmException, BadPaddingException, IOException, InvalidKeyException
+    public static void main(String[] args)
     {
         Scanner input = new Scanner(System.in);
         boolean menuRunning = true;
@@ -25,7 +27,7 @@ public class Main
             menuRunning = printMenu(input);
         }
     }
-    static boolean printMenu(Scanner input) throws NoSuchPaddingException, IllegalBlockSizeException, NoSuchAlgorithmException, BadPaddingException, IOException, InvalidKeyException
+    static boolean printMenu(Scanner input)
     {
         System.out.println("1. Encrypt File");
         System.out.println("2. Decrypt File");
@@ -64,17 +66,28 @@ public class Main
     }
     static void encryptFile(Scanner input)
     {
+        String fileName = getFileName("Text files", "txt");
+
+        if(fileName.isBlank())
+        {
+            System.out.println("No file selected");
+            return;
+        }
+        if(fileName.endsWith(".encrypted"))
+        {
+            System.out.println("File is already encrypted");
+            return;
+        }
         try {
-            String fileName = getFileName();
+            byte[] fileData = Files.readAllBytes(Paths.get(fileName));
 
-            SecretKey key = generateKey();
-
-            String fileContents = readFile(fileName);
-            if(fileContents.equals(""))
+            if (fileData.length == 0)
             {
+                System.out.println("The file is empty");
                 return;
             }
-            byte[] fileData = fileContents.getBytes(StandardCharsets.UTF_8);
+
+            SecretKey key = generateKey();
 
             // Where i found how to encrypt. Slightly more complicated with the iv but i done it without it
             // https://dev.java/learn/security/intro
@@ -96,31 +109,105 @@ public class Main
             System.out.println("Keep this key safe to decrypt your file.");
 
 
-        } catch (Exception e)
+        } catch (NoSuchFileException e)
         {
-            System.out.println("Error encryption file: " + e.getMessage());
+            System.out.println("File not found: " + fileName);
+        }
+        catch(IOException e)
+        {
+            System.out.println("Could not read or write file: " + e.getMessage());
+        }
+        catch(Exception e)
+        {
+            System.out.println("Error encrypting file: " + e.getMessage());
         }
     }
-    static void decryptFile(Scanner input) throws NoSuchPaddingException, NoSuchAlgorithmException, InvalidKeyException, IllegalBlockSizeException, BadPaddingException, IOException
-    {
-        System.out.println("Please enter file name to decrypt");
-        String fileName = input.nextLine();
-        // getting all bytes from the file
-        // https://stackoverflow.com/questions/858980/file-to-byte-in-java
-        byte[] encryptedBytes = Files.readAllBytes(Paths.get(fileName));
+    static void decryptFile(Scanner input){
+        String fileName = "";
+        boolean choosingFile = true;
 
-        System.out.println("Please enter key");
-        String keyString = input.nextLine();
-        SecretKey key = convertToSecretKey(keyString);
+        while(choosingFile) {
+            System.out.println("--------Decryption--------");
+            System.out.println("1. Type a file");
+            System.out.println("2. Choose from disk");
+            System.out.println("3. Back");
 
-        Cipher cipher = Cipher.getInstance("AES");
-        cipher.init(Cipher.DECRYPT_MODE, key);
-        byte[] decryptedBytes = cipher.doFinal(encryptedBytes);
-        // converting bytes to string
-        String plainText = new String(decryptedBytes, StandardCharsets.UTF_8);
+            String textChoice = input.nextLine().trim();
+            int menuChoice = -1;
 
-        String decryptedFileName = fileName + ".decrypted";
-        Files.writeString(Paths.get(decryptedFileName), plainText, StandardCharsets.UTF_8);
+            try {
+                menuChoice = Integer.parseInt(textChoice);
+            } catch (NumberFormatException e) {
+                System.out.println("Please input a number");
+                continue;
+            }
+
+            if (menuChoice == 1) {
+                System.out.println("Please enter file name to decrypt");
+                fileName = input.nextLine().trim();
+                choosingFile = false;
+            }
+            else if (menuChoice == 2)
+            {
+                fileName = getFileName("Encrypted files", "encrypted");
+                choosingFile = false;
+            }
+            else if(menuChoice == 3)
+            {
+                return;
+            }
+            else
+            {
+                System.out.println("Please input a number between 1 and 3");
+            }
+        }
+        if (fileName.isBlank())
+        {
+            System.out.println("No file selected");
+            return;
+        }
+        if (!fileName.endsWith(".encrypted"))
+        {
+            System.out.println("That file is not an encrypted file");
+            return;
+        }
+        try
+        {
+            // getting all bytes from the file
+            // https://stackoverflow.com/questions/858980/file-to-byte-in-java
+            byte[] encryptedBytes = Files.readAllBytes(Paths.get(fileName));
+
+
+            System.out.println("Please enter key");
+            String keyString = input.nextLine();
+            SecretKey key = convertToSecretKey(keyString);
+
+            Cipher cipher = Cipher.getInstance("AES");
+            cipher.init(Cipher.DECRYPT_MODE, key);
+            byte[] decryptedBytes = cipher.doFinal(encryptedBytes);
+            // converting bytes to string
+            String plainText = new String(decryptedBytes, StandardCharsets.UTF_8);
+
+            String decryptedFileName = fileName.replace(".txt.encrypted", "(decrypted).txt");
+            Files.writeString(Paths.get(decryptedFileName), plainText, StandardCharsets.UTF_8);
+        }
+        catch(NoSuchFileException e)
+        {
+            System.out.println("File not found: " + fileName);
+        }
+        catch(BadPaddingException | IllegalBlockSizeException e)
+        {
+            System.out.println("Decryption failed: wrong key or file was not encrypted");
+        }
+        catch(IllegalArgumentException e)
+        {
+            System.out.println("Key isn't valid");
+        }
+        catch(Exception e)
+        {
+            System.out.println("Error decrypting file: " + e.getMessage());
+        }
+
 
     }
     static public SecretKey generateKey() throws NoSuchAlgorithmException
@@ -139,11 +226,16 @@ public class Main
     }
     // Where i found how to select a file via a popup
     //https://www.youtube.com/watch?v=gMVkp8108f0
-    public static String getFileName()
+    public static String getFileName(String description, String extension)
     {
         String filePath = ""; //default file name
         JFileChooser chooser = new JFileChooser();
         chooser.setCurrentDirectory(new File("Documents"));
+
+        //Only showing txt files
+        // https://docs.oracle.com/javase/8/docs/api/javax/swing/JFileChooser.html#setAcceptAllFileFilterUsed-boolean
+        chooser.setAcceptAllFileFilterUsed(false);
+        chooser.setFileFilter(new FileNameExtensionFilter(description, extension));
         //Had an issue where the popup would be behind the IDE and here is the fix
         // Where i found out about JFrame
         // https://www.geeksforgeeks.org/java/java-swing-jfilechooser/
