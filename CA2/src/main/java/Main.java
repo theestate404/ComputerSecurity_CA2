@@ -2,14 +2,11 @@ import javax.crypto.*;
 import javax.crypto.spec.SecretKeySpec;
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
-import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
@@ -18,6 +15,11 @@ import java.util.Scanner;
 
 public class Main
 {
+    static final String ENCRYPTED_EXTENSION = ".encrypted";
+    static final String TEXT_EXTENSION = ".txt";
+    static final String AES_ALGORITHM = "AES";
+    static final int KEY_SIZE_IN_BITS = 128;
+
     public static void main(String[] args)
     {
         Scanner input = new Scanner(System.in);
@@ -33,18 +35,8 @@ public class Main
         System.out.println("2. Decrypt File");
         System.out.println("3. Quit Application");
 
-        //https://stackoverflow.com/questions/5585779/how-do-i-convert-a-string-to-an-int-in-java
-        String textChoice = input.nextLine().trim();
-        int choice;
-        try
-        {
-            choice = Integer.parseInt(textChoice);
-        }
-        catch (NumberFormatException e)
-        {
-            System.out.println("Please input a number");
-            return true;
-        }
+        int choice = readMenuChoice(input, 3);
+
         if(choice == 1)
         {
             encryptFile(input);
@@ -57,64 +49,85 @@ public class Main
         {
             return false;
         }
-        else
-        {
-            System.out.println("Please input a number");
-        }
 
         return true;
     }
-    static void encryptFile(Scanner input)
+    static int readMenuChoice(Scanner input, int numberOfOptions)
     {
-        String fileName = "";
-        boolean choosingFile = true;
+        System.out.print("Enter choice: ");
 
-        while(choosingFile)
+        //https://stackoverflow.com/questions/5585779/how-do-i-convert-a-string-to-an-int-in-java
+        String textChoice = input.nextLine().trim();
+        int choice;
+        try
         {
-            System.out.println("--------Encryption--------");
+            choice = Integer.parseInt(textChoice);
+        }
+        catch (NumberFormatException e)
+        {
+            System.out.println("Please input a number");
+            return -1;
+        }
+
+        if(choice < 1 || choice > numberOfOptions)
+        {
+            System.out.println("Please input a number between 1 and " + numberOfOptions);
+            return -1;
+        }
+        return choice;
+    }
+    static String chooseFile(Scanner input, String title, String action, String description, String extension)
+    {
+        while(true)
+        {
+            System.out.println("\n-----------" + title + "-----------");
             System.out.println("1. Type a file");
             System.out.println("2. Choose from disk");
             System.out.println("3. Back");
 
-            String textChoice = input.nextLine().trim();
-            int menuChoice = -1;
-            try {
-                menuChoice = Integer.parseInt(textChoice);
-            } catch (NumberFormatException e) {
-                System.out.println("Please input a number");
-                continue;
-            }
+            int menuChoice = readMenuChoice(input, 3);
 
             if(menuChoice == 1)
             {
-                System.out.println("Please enter file name to encrypt");
-                fileName = input.nextLine().trim();
-                choosingFile = false;
+                System.out.println("Please enter file name to " + action);
+                return input.nextLine().trim();
             }
             else if(menuChoice == 2)
             {
-                fileName = getFileName("Text files", "txt");
-                choosingFile = false;
+                String chosenFileName = getFileName(description, extension);
+                if(chosenFileName != null)
+                {
+                    return chosenFileName;
+                }
+                System.out.println("No file selected");
             }
             else if(menuChoice == 3)
             {
-                return;
-            }
-            else
-            {
-                System.out.println("Please input a number between 1 and 3");
+                return null;
             }
         }
+    }
+    static void encryptFile(Scanner input)
+    {
+        String fileName = chooseFile(input, "Encryption", "encrypt", "Text files", "txt");
 
-
+        if(fileName == null)
+        {
+            return;
+        }
         if(fileName.isBlank())
         {
             System.out.println("No file selected");
             return;
         }
-        if(fileName.endsWith(".encrypted"))
+        if(fileName.endsWith(ENCRYPTED_EXTENSION))
         {
             System.out.println("File is already encrypted");
+            return;
+        }
+        if(!fileName.toLowerCase().endsWith(TEXT_EXTENSION))
+        {
+            System.out.println("Only .txt files can be encrypted");
             return;
         }
         try {
@@ -130,11 +143,11 @@ public class Main
 
             // Where i found how to encrypt. Slightly more complicated with the iv but i done it without it
             // https://dev.java/learn/security/intro
-            Cipher cipher = Cipher.getInstance("AES");
+            Cipher cipher = Cipher.getInstance(AES_ALGORITHM);
             cipher.init(Cipher.ENCRYPT_MODE, key);
             byte[] encryptedData = cipher.doFinal(fileData);
 
-            String encryptedFileName = fileName + ".encrypted";
+            String encryptedFileName = fileName + ENCRYPTED_EXTENSION;
 
             Files.write(Paths.get(encryptedFileName), encryptedData);
 
@@ -162,60 +175,17 @@ public class Main
         }
     }
     static void decryptFile(Scanner input){
-        String fileName = "";
-        boolean choosingFile = true;
-
-        while(choosingFile) {
-            System.out.println("--------Decryption--------");
-            System.out.println("1. Type a file");
-            System.out.println("2. Choose from disk");
-            System.out.println("3. Back");
-
-            String textChoice = input.nextLine().trim();
-            int menuChoice = -1;
-
-            try {
-                menuChoice = Integer.parseInt(textChoice);
-            } catch (NumberFormatException e) {
-                System.out.println("Please input a number");
-                continue;
-            }
-
-            if (menuChoice == 1) {
-                System.out.println("Please enter file name to decrypt");
-                fileName = input.nextLine().trim();
-                if(!fileName.toLowerCase().endsWith(".encrypted"))
-                {
-                    System.out.println("Only .encrypted files are accepted");
-                    continue;
-                }
-                choosingFile = false;
-            }
-            else if (menuChoice == 2)
-            {
-                fileName = getFileName("Encrypted files", "encrypted");
-                if(!fileName.toLowerCase().endsWith(".encrypted"))
-                {
-                    System.out.println("Only .encrypted files are accepted");
-                    continue;
-                }
-                choosingFile = false;
-            }
-            else if(menuChoice == 3)
-            {
-                return;
-            }
-            else
-            {
-                System.out.println("Please input a number between 1 and 3");
-            }
+        String fileName = chooseFile(input, "Decryption", "decrypt", "Encrypted files", "encrypted");
+        if(fileName == null)
+        {
+            return;
         }
         if (fileName.isBlank())
         {
             System.out.println("No file selected");
             return;
         }
-        if (!fileName.endsWith(".encrypted"))
+        if (!fileName.endsWith(ENCRYPTED_EXTENSION))
         {
             System.out.println("That file is not an encrypted file");
             return;
@@ -231,7 +201,7 @@ public class Main
             String keyString = input.nextLine();
             SecretKey key = convertToSecretKey(keyString);
 
-            Cipher cipher = Cipher.getInstance("AES");
+            Cipher cipher = Cipher.getInstance(AES_ALGORITHM);
             cipher.init(Cipher.DECRYPT_MODE, key);
             byte[] decryptedBytes = cipher.doFinal(encryptedBytes);
             // converting bytes to string
@@ -242,30 +212,33 @@ public class Main
             System.out.println("File decrypted");
         }
 
-        catch(NoSuchFileException e)
+        catch(NoSuchFileException exception)
         {
             System.out.println("File not found: " + fileName);
         }
-        catch(BadPaddingException | IllegalBlockSizeException e)
+        catch(BadPaddingException | IllegalBlockSizeException exception)
         {
             System.out.println("Decryption failed: wrong key or file was not encrypted");
         }
-        catch(IllegalArgumentException e)
+        catch(InvalidKeyException | IllegalArgumentException exception)
         {
             System.out.println("Key isn't valid");
         }
-        catch(Exception e)
+        catch(IOException exception)
         {
-            System.out.println("Error decrypting file: " + e.getMessage());
+            System.out.println("Could not read or write file: " + exception.getMessage());
+        }
+        catch(Exception exception)
+        {
+            System.out.println("Error decrypting file: " + exception.getMessage());
         }
 
 
     }
     static public SecretKey generateKey() throws NoSuchAlgorithmException
     {
-        int keySize = 128;
-        KeyGenerator keyGen = KeyGenerator.getInstance("AES");
-        keyGen.init(keySize);
+        KeyGenerator keyGen = KeyGenerator.getInstance(AES_ALGORITHM);
+        keyGen.init(KEY_SIZE_IN_BITS);
         SecretKey key = keyGen.generateKey();
         return key;
     }
@@ -280,7 +253,7 @@ public class Main
     //https://www.youtube.com/watch?v=gMVkp8108f0
     public static String getFileName(String description, String extension)
     {
-        String filePath = ""; //default file name
+        String filePath = null; //default file name
         JFileChooser chooser = new JFileChooser();
         chooser.setCurrentDirectory(new File("Documents"));
 
