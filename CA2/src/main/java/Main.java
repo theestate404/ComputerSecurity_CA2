@@ -66,7 +66,46 @@ public class Main
     }
     static void encryptFile(Scanner input)
     {
-        String fileName = getFileName("Text files", "txt");
+        String fileName = "";
+        boolean choosingFile = true;
+
+        while(choosingFile)
+        {
+            System.out.println("--------Encryption--------");
+            System.out.println("1. Type a file");
+            System.out.println("2. Choose from disk");
+            System.out.println("3. Back");
+
+            String textChoice = input.nextLine().trim();
+            int menuChoice = -1;
+            try {
+                menuChoice = Integer.parseInt(textChoice);
+            } catch (NumberFormatException e) {
+                System.out.println("Please input a number");
+                continue;
+            }
+
+            if(menuChoice == 1)
+            {
+                System.out.println("Please enter file name to encrypt");
+                fileName = input.nextLine().trim();
+                choosingFile = false;
+            }
+            else if(menuChoice == 2)
+            {
+                fileName = getFileName("Text files", "txt");
+                choosingFile = false;
+            }
+            else if(menuChoice == 3)
+            {
+                return;
+            }
+            else
+            {
+                System.out.println("Please input a number between 1 and 3");
+            }
+        }
+
 
         if(fileName.isBlank())
         {
@@ -145,11 +184,21 @@ public class Main
             if (menuChoice == 1) {
                 System.out.println("Please enter file name to decrypt");
                 fileName = input.nextLine().trim();
+                if(!fileName.toLowerCase().endsWith(".encrypted"))
+                {
+                    System.out.println("Only .encrypted files are accepted");
+                    continue;
+                }
                 choosingFile = false;
             }
             else if (menuChoice == 2)
             {
                 fileName = getFileName("Encrypted files", "encrypted");
+                if(!fileName.toLowerCase().endsWith(".encrypted"))
+                {
+                    System.out.println("Only .encrypted files are accepted");
+                    continue;
+                }
                 choosingFile = false;
             }
             else if(menuChoice == 3)
@@ -190,7 +239,9 @@ public class Main
 
             String decryptedFileName = fileName.replace(".txt.encrypted", "(decrypted).txt");
             Files.writeString(Paths.get(decryptedFileName), plainText, StandardCharsets.UTF_8);
+            System.out.println("File decrypted");
         }
+
         catch(NoSuchFileException e)
         {
             System.out.println("File not found: " + fileName);
@@ -212,8 +263,9 @@ public class Main
     }
     static public SecretKey generateKey() throws NoSuchAlgorithmException
     {
+        int keySize = 128;
         KeyGenerator keyGen = KeyGenerator.getInstance("AES");
-        keyGen.init(128);
+        keyGen.init(keySize);
         SecretKey key = keyGen.generateKey();
         return key;
     }
@@ -262,24 +314,4 @@ public class Main
         }
         return filePath;
     }
-    static public String readFile(String fileName)
-    {
-        String fileContents = "";
-        try {
-            BufferedReader reader = new BufferedReader(new FileReader(fileName));
-            String line;
-            while((line = reader.readLine()) != null)
-            {
-                fileContents += line + "\n";
-            }
-            reader.close();
-        }
-        catch (IOException e)
-        {
-            System.out.println("Could not open file");
-            return "";
-        }
-        return fileContents;
-    }
-
 }
